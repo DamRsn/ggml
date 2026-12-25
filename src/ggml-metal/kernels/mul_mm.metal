@@ -7,6 +7,7 @@ constant short   FC_mul_mm_ne12         [[function_constant(FC_MUL_MM + 2)]];
 constant short   FC_mul_mm_ne13         [[function_constant(FC_MUL_MM + 3)]];
 constant short   FC_mul_mm_r2           [[function_constant(FC_MUL_MM + 4)]];
 constant short   FC_mul_mm_r3           [[function_constant(FC_MUL_MM + 5)]];
+constant bool    FC_mul_mm_bc_all       [[function_constant(FC_MUL_MM + 6)]];
 constant int32_t FC_mul_mm_id_map0_ne02 [[function_constant(FC_MUL_MM + 7)]];
 
 // each block_q contains 16*nl weights
@@ -84,8 +85,11 @@ kernel void kernel_mul_mm(
     }
 
     for (int loop_k = 0; loop_k < args.ne00; loop_k += NK) {
+        // only the last chunk can cross the end of a row
+        const bool bc_inp = FC_mul_mm_bc_inp && (FC_mul_mm_bc_all || loop_k + NK > args.ne00);
+
         // load data and store to threadgroup memory
-        if (is_same<T0_4x4, block_q>::value && FC_mul_mm_bc_inp) {
+        if (is_same<T0_4x4, block_q>::value && bc_inp) {
             threadgroup_barrier(mem_flags::mem_threadgroup);
 
             // no need for dequantization
@@ -126,7 +130,7 @@ kernel void kernel_mul_mm(
             }
         }
 
-        if (FC_mul_mm_bc_inp) {
+        if (bc_inp) {
             for (short i = 0; i < 8; ++i) {
                 const short sx = (tiitg%NL1);
                 const short sy = (tiitg/NL1)/8;
